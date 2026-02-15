@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Soft Tennis Score App</title>
+    <!-- Dependencies -->
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+
+<body>
+
+    <!-- Header -->
+    <header class="glass-header">
+        <h1>Soft Tennis Score App</h1>
+        <button id="show-settings-btn" class="icon-btn">⚙️</button>
+    </header>
+
+    <!-- Main Container -->
+    <div class="container">
+
+        <!-- Score Board -->
+        <section class="score-board glass-panel">
+            <div class="game-info-bar">
+                <span id="current-game-number" class="game-number">第1ゲーム</span>
+                <button id="toggle-info-btn" class="toggle-btn">📋 情報入力</button>
+            </div>
+
+            <div class="teams-container">
+                <!-- Team 1 -->
+                <div class="team-box team1">
+                    <div class="team-name" id="display-team1">自チーム</div>
+                    <div class="score-display">
+                        <div class="game-count" id="score-games-1">0</div>
+                        <div class="point-count" id="score-points-1">0</div>
+                    </div>
+                    <div id="server-indicator-1" class="server-indicator">🎾 Server</div>
+                </div>
+
+                <!-- VS -->
+                <div class="vs-divider">
+                    <span>-</span>
+                </div>
+
+                <!-- Team 2 -->
+                <div class="team-box team2">
+                    <div class="team-name" id="display-team2">相手チーム</div>
+                    <div class="score-display">
+                        <div class="game-count" id="score-games-2">0</div>
+                        <div class="point-count" id="score-points-2">0</div>
+                    </div>
+                    <div id="server-indicator-2" class="server-indicator hidden">🎾 Server</div>
+                </div>
+            </div>
+
+            <div style="text-align:center; margin-top:0.5rem;">
+                <button id="server-select-btn" class="small-btn outline-btn">Server: ???</button>
+            </div>
+        </section>
+
+        <!-- Match Info Form (Hidden by default) -->
+        <section id="match-info-panel" class="info-panel glass-panel hidden">
+            <h3>試合情報</h3>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>日付</label>
+                    <input type="date" id="match-date">
+                </div>
+                <div class="form-group">
+                    <label>大会名</label>
+                    <input type="text" id="match-name" placeholder="例: 〇〇大会 予選">
+                </div>
+                <div class="form-group">
+                    <label>場所</label>
+                    <input type="text" id="match-place">
+                </div>
+                <div class="form-group">
+                    <label>天候</label>
+                    <input type="text" id="match-weather" placeholder="晴れ/無風">
+                </div>
+                <div class="form-group">
+                    <label>風</label>
+                    <input type="text" id="match-wind" placeholder="強/弱">
+                </div>
+                <div class="form-group">
+                    <label>記録者</label>
+                    <input type="text" id="match-recorder">
+                </div>
+
+                <h4 style="grid-column:1/-1; margin-top:1rem; border-bottom:1px solid rgba(255,255,255,0.1);">チーム情報</h4>
+
+                <div class="form-group">
+                    <label>自チーム名</label>
+                    <input type="text" id="team-name" placeholder="学校名など">
+                </div>
+                <div class="form-group">
+                    <label>自チーム 後衛</label>
+                    <input type="text" id="player1-name" placeholder="名前">
+                </div>
+                <div class="form-group">
+                    <label>自チーム 前衛</label>
+                    <input type="text" id="player2-name" placeholder="名前 (空欄でシングルス)">
+                </div>
+
+                <div class="form-group">
+                    <label>相手チーム名</label>
+                    <input type="text" id="opponent-team-name">
+                </div>
+                <div class="form-group">
+                    <label>相手 後衛</label>
+                    <input type="text" id="opponent1-name">
+                </div>
+                <div class="form-group">
+                    <label>相手 前衛</label>
+                    <input type="text" id="opponent2-name" placeholder="名前 (空欄でシングルス)">
+                </div>
+
+                <div class="form-group radio-group" style="grid-column:1/-1;">
+                    <label>最初のサーブ:</label>
+                    <label><input type="radio" name="first_server" value="1" checked> 自チーム</label>
+                    <label><input type="radio" name="first_server" value="2"> 相手チーム</label>
+                </div>
+            </div>
+            <button id="save-info-btn" class="primary-btn">閉じる</button>
+        </section>
+
+        <!-- Input Area -->
+        <section class="input-area glass-panel">
+
+            <div class="serve-status-group"
+                style="padding:0.5rem; display:flex; justify-content:space-between; align-items:center; background:rgba(0,0,0,0.2); margin-bottom:0.5rem;">
+                <!-- Server toggle moved here or kept in score board? Perfect2 had it here -->
+                <div class="serve-toggle">
+                    <label><input type="radio" name="serve_status" id="serve_in" value="O" checked> 1st IN</label>
+                    <label><input type="radio" name="serve_status" id="serve_out" value="X"> FAULT</label>
+                </div>
+            </div>
+
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="serve">Serve</button>
+                <button class="tab-btn" data-tab="receive">Receive</button>
+                <!-- Note: 'Reserve' in Perfect2 was likely a typo for Receive or Reserve? logic says Receive -->
+                <button class="tab-btn" data-tab="stroke">Stroke</button>
+                <button class="tab-btn" data-tab="volley">Volley</button>
+                <button class="tab-btn" data-tab="smash">Smash</button>
+                <button class="tab-btn" data-tab="other">Other</button>
+            </div>
+
+            <div class="tab-content-container">
+                <!-- Serve -->
+                <div id="tab-serve" class="tab-content active">
+                    <div class="button-group">
+                        <h4 style="font-size:0.8rem; color:#aaa; margin-bottom:0.3rem;">Ace (P)</h4>
+                        <button class="detail-btn ace" data-type="P" data-val="SA">SA</button>
+                    </div>
+                    <div class="button-group">
+                        <h4 style="font-size:0.8rem; color:#aaa; margin-bottom:0.3rem;">Miss (R)</h4>
+                        <button class="detail-btn miss" data-type="R" data-val="WF">WF (Double Fault)</button>
+                    </div>
+                </div>
+
+                <!-- Receive -->
+                <div id="tab-receive" class="tab-content">
+                    <div class="button-group">
+                        <h4 style="font-size:0.8rem; color:#aaa; margin-bottom:0.3rem;">Ace (P)</h4>
+                        <button class="detail-btn ace" data-type="P" data-val="FRA">FRA</button>
+                        <button class="detail-btn ace" data-type="P" data-val="BRA">BRA</button>
+                    </div>
+                    <div class="button-group">
+                        <h4 style="font-size:0.8rem; color:#aaa; margin-bottom:0.3rem;">Miss (R)</h4>
+                        <button class="detail-btn miss" data-type="R" data-val="FRNO">FRNO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="FRSO">FRSO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="FRBO">FRBO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BRNO">BRNO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BRSO">BRSO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BRBO">BRBO</button>
+                    </div>
+                </div>
+
+                <!-- Stroke -->
+                <div id="tab-stroke" class="tab-content">
+                    <div class="button-group">
+                        <h4 style="font-size:0.8rem; color:#aaa; margin-bottom:0.3rem;">Ace (P)</h4>
+                        <button class="detail-btn ace" data-type="P" data-val="FSTA">FSTA</button>
+                        <button class="detail-btn ace" data-type="P" data-val="BSTA">BSTA</button>
+                        <button class="detail-btn ace" data-type="P" data-val="FRA">FRA</button>
+                        <button class="detail-btn ace" data-type="P" data-val="BRA">BRA</button>
+                    </div>
+                    <div class="button-group">
+                        <h4 style="font-size:0.8rem; color:#aaa; margin-bottom:0.3rem;">Miss (R)</h4>
+                        <button class="detail-btn miss" data-type="R" data-val="FSTNO">FSTNO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="FSTBO">FSTBO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="FSTSO">FSTSO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BSTNO">BSTNO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BSTBO">BSTBO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BSTSO">BSTSO</button>
+                    </div>
+                </div>
+
+                <!-- Volley -->
+                <div id="tab-volley" class="tab-content">
+                    <div class="button-group">
+                        <h4 style="font-size:0.8rem; color:#aaa; margin-bottom:0.3rem;">Ace (P)</h4>
+                        <button class="detail-btn ace" data-type="P" data-val="FVA">FVA</button>
+                        <button class="detail-btn ace" data-type="P" data-val="BVA">BVA</button>
+                        <button class="detail-btn ace" data-type="P" data-val="FHVA">FHVA</button>
+                        <button class="detail-btn ace" data-type="P" data-val="BHVA">BHVA</button>
+                        <button class="detail-btn ace" data-type="P" data-val="FLVA">FLVA</button>
+                        <button class="detail-btn ace" data-type="P" data-val="BLVA">BLVA</button>
+                    </div>
+                    <div class="button-group">
+                        <h4 style="font-size:0.8rem; color:#aaa; margin-bottom:0.3rem;">Miss (R)</h4>
+                        <button class="detail-btn miss" data-type="R" data-val="FVNO">FVNO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="FVBO">FVBO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="FVSO">FVSO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BVNO">BVNO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BVSO">BVSO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BVBO">BVBO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="FHVNO">FHVNO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="FHVBO">FHVBO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="FHVSO">FHVSO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BHVNO">BHVNO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BHVSO">BHVSO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BHVBO">BHVBO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="FLVNO">FLVNO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="FLVBO">FLVBO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="FLVSO">FLVSO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BLVNO">BLVNO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BLVSO">BLVSO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="BLVBO">BLVBO</button>
+                    </div>
+                </div>
+
+                <!-- Smash -->
+                <div id="tab-smash" class="tab-content">
+                    <div class="button-group">
+                        <h4 style="font-size:0.8rem; color:#aaa; margin-bottom:0.3rem;">Ace (P)</h4>
+                        <button class="detail-btn ace" data-type="P" data-val="SMA">SMA</button>
+                    </div>
+                    <div class="button-group">
+                        <h4 style="font-size:0.8rem; color:#aaa; margin-bottom:0.3rem;">Miss (R)</h4>
+                        <button class="detail-btn miss" data-type="R" data-val="SMNO">SMNO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="SMBO">SMBO</button>
+                        <button class="detail-btn miss" data-type="R" data-val="SMSO">SMSO</button>
+                    </div>
+                </div>
+
+                <!-- Other -->
+                <div id="tab-other" class="tab-content">
+                    <div class="button-group">
+                        <h4 style="font-size:0.8rem; color:#aaa; margin-bottom:0.3rem;">Other Miss (R)</h4>
+                        <button class="detail-btn miss" data-type="R" data-val="Tip">Tip</button>
+                        <button class="detail-btn miss" data-type="R" data-val="Direct">ダイレクト</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Current Selection Display -->
+            <div class="action-bar">
+                <div class="selection-display">
+                    <div class="label">選択中:</div>
+                    <div class="value" id="selected-detail-display">-</div>
+                </div>
+            </div>
+
+            <!-- Player Buttons (Who did it?) -->
+            <div class="player-buttons-grid">
+                <div class="team-label">自チーム</div>
+                <div class="team-label">相手チーム</div>
+
+                <button class="player-btn team1" data-player="1">自 後衛</button>
+                <button class="player-btn team2" data-player="3">相手 後衛</button>
+
+                <button class="player-btn team1" data-player="2">自 前衛</button>
+                <button class="player-btn team2" data-player="4">相手 前衛</button>
+            </div>
+
+            <!-- Undo -->
+            <div style="margin-top:1rem; text-align:right;">
+                <button id="undo-btn" class="text-btn">↩ 1つ戻る</button>
+            </div>
+        </section>
+
+        <!-- Footer Actions -->
+        <section class="footer-actions">
+            <button id="show-history-btn" class="icon-btn">📜 履歴</button>
+            <button id="show-stats-btn" class="icon-btn">📊 スタッツ</button>
+            <button id="reset-match-btn" class="danger-btn">試合終了/リセット</button>
+        </section>
+
+    </div>
+
+    <!-- Modals -->
+
+    <!-- Stats Modal -->
+    <div id="stats-panel" class="modal hidden">
+        <div class="modal-content glass-panel">
+            <h3>簡易スタッツ</h3>
+            <table class="stats-table">
+                <thead>
+                    <tr>
+                        <th>名前</th>
+                        <th>1stサーブ</th>
+                        <th>得点</th>
+                        <th>ミス</th>
+                    </tr>
+                </thead>
+                <tbody id="stats-list"></tbody>
+            </table>
+            <div style="margin-top:1rem; text-align:center;">
+                <button id="download-excel-btn" class="primary-btn">📥 Excel出力 (現在)</button>
+                <button id="close-stats-btn" class="secondary-btn">閉じる</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Modal -->
+    <div id="history-panel" class="modal hidden">
+        <div class="modal-content glass-panel">
+            <h3>保存された試合履歴</h3>
+            <ul id="saved-matches-list" style="list-style:none; padding:0; max-height:300px; overflow-y:auto;"></ul>
+
+            <h4 style="margin-top:1rem;">現在の試合ログ</h4>
+            <div class="table-wrapper" style="max-height:200px; overflow-y:auto;">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>G</th>
+                            <th>Scr</th>
+                            <th>Act</th>
+                            <th>Who</th>
+                            <th>Srv</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-list"></tbody>
+                </table>
+            </div>
+
+            <div style="margin-top:1rem; display:flex; gap:0.5rem; flex-wrap:wrap; justify-content:center;">
+                <button id="export-all-btn" class="primary-btn">📥 全履歴Excel出力</button>
+                <button id="clear-history-btn" class="danger-btn">🗑️ 全削除</button>
+                <button id="close-history-btn" class="secondary-btn">閉じる</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-panel" class="modal hidden">
+        <div class="modal-content glass-panel">
+            <h3>⚙️ 設定</h3>
+
+            <div class="form-group" style="margin-bottom:1rem;">
+                <label for="api-key-input" style="display:block; margin-bottom:0.5rem; font-size:0.9rem;">Gemini API
+                    Key</label>
+                <input type="password" id="api-key-input" placeholder="Enter your API Key"
+                    style="width:100%; padding:0.5rem; background:rgba(0,0,0,0.3); border:1px solid var(--glass-border); color:white; border-radius:4px;">
+                <div style="font-size:0.8rem; color:#aaa; margin-top:0.5rem;">
+                    ※キーは端末内にのみ保存されます。<a href="https://aistudio.google.com/app/apikey" target="_blank"
+                        style="color:#60a5fa;">Get Key here</a>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:1rem;">
+                <label for="ai-model-input" style="display:block; margin-bottom:0.5rem; font-size:0.9rem;">AI Model
+                    Name</label>
+                <div style="display:flex; gap:0.5rem;">
+                    <input type="text" id="ai-model-input" placeholder="gemini-1.5-flash"
+                        style="flex:1; padding:0.5rem; background:rgba(0,0,0,0.3); border:1px solid var(--glass-border); color:white; border-radius:4px;">
+                    <button id="check-models-btn"
+                        style="background:var(--glass-bg); color:var(--text-secondary); border:1px solid var(--glass-border); padding:0 0.8rem; border-radius:4px; font-size:0.8rem; white-space:nowrap;">モデル確認</button>
+                </div>
+                <div style="font-size:0.8rem; color:#aaa; margin-top:0.5rem;">
+                    ※エラーが出る場合は <code>gemini-pro</code> や <code>gemini-1.5-flash-001</code> を試してください。
+                </div>
+            </div>
+
+            <div style="text-align:right;">
+                <button id="save-settings-btn" class="primary-btn">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Result Modal -->
+    <div id="ai-result-panel" class="modal hidden">
+        <div class="modal-content glass-panel" style="max-height:80vh; display:flex; flex-direction:column;">
+            <h3>🤖 AIコーチの分析</h3>
+            <div id="ai-loading" class="hidden" style="text-align:center; padding:2rem;">
+                <div class="spinner"></div>
+                <p>分析中...</p>
+            </div>
+            <div id="ai-content"
+                style="white-space:pre-wrap; line-height:1.6; font-size:0.95rem; overflow-y:auto; flex:1;"></div>
+            <div style="margin-top:1rem; text-align:right;">
+                <button id="close-ai-btn" class="secondary-btn">閉じる</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+    </script>
+</body>
+
+</html>
